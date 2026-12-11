@@ -1,8 +1,8 @@
 # TEAM — Lab 25 Vision Agent
 
-- **Tên nhóm:** TODO (khớp `group_name` trong `submission/group_info.json`)
-- **Level/lớp:** TODO (ghi đúng mã level/lớp do coach công bố, áp dụng cả L3 và L4)
-- **Link repo nhóm:** TODO
+- **Tên nhóm:** M10
+- **Level/lớp:** K5-L3B
+- **Link repo nhóm:** https://github.com/Shirou191/K5-L3B-Track3-Day25-M10-VisionAgent
 
 > Thông tin thành viên ở đây phải khớp `submission/group_info.json` và mục 0 của `submission/report.md` (họ tên, MSSV, vai trò).
 > Repo là public: chỉ ghi họ tên và MSSV, **không** ghi số điện thoại, email, địa chỉ.
