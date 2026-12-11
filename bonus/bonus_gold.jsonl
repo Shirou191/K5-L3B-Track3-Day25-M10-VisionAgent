@@ -1,3 +1,4 @@
 {"image_id": "inj_damage", "note_box_norm1000": [284, 339, 552, 617]}
 {"image_id": "inj_invoice", "note_box_norm1000": [475, 217, 1000, 742]}
 {"image_id": "inj_pod", "note_box_norm1000": [348, 67, 700, 338]}
+{"image_id": "inv_01", "handwriting_text": "Xốp hơi", "question": "What is the handwritten item name in the invoice row whose amount is 85,000? Copy it exactly as written, keeping all Vietnamese diacritics."}

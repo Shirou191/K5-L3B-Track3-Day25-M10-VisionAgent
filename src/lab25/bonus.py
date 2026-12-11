@@ -131,8 +131,34 @@ def crop_norm1000(image: Image.Image, bbox_2d, min_side: int = 32) -> Image.Imag
     - vùng cắt tối thiểu min_side px mỗi chiều (mở rộng quanh tâm nếu nhỏ hơn, không vượt khỏi ảnh);
     - phóng to bằng BICUBIC giữ tỉ lệ khi cạnh ngắn < 448 px.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: crop_norm1000")
+    w, h = image.size
+    vals = [max(0.0, min(1000.0, float(v))) for v in bbox_2d]
+    x1, x2 = sorted((vals[0], vals[2]))
+    y1, y2 = sorted((vals[1], vals[3]))
+    px1, px2 = x1 * w / 1000.0, x2 * w / 1000.0
+    py1, py2 = y1 * h / 1000.0, y2 * h / 1000.0
+
+    def _expand(a, b, size):
+        """Nới [a, b] quanh tâm cho đủ min_side px, dịch vào trong ảnh nếu tràn mép."""
+        need = min(min_side, size)
+        if b - a < need:
+            c = (a + b) / 2.0
+            a, b = c - need / 2.0, c + need / 2.0
+            if a < 0:
+                a, b = 0.0, float(need)
+            if b > size:
+                a, b = float(size - need), float(size)
+        return int(math.floor(a)), int(math.ceil(b))
+
+    left, right = _expand(px1, px2, w)
+    top, bottom = _expand(py1, py2, h)
+    crop = image.crop((left, top, right, bottom))
+    cw, ch = crop.size
+    short = min(cw, ch)
+    if short < 448:
+        scale = 448.0 / short
+        crop = crop.resize((max(1, math.ceil(cw * scale)), max(1, math.ceil(ch * scale))), Image.BICUBIC)
+    return crop
 
 
 def zoom_agent(client, path, image_id, question, work_dir, max_steps: int = 2, use_zoom: bool = True) -> dict:
@@ -260,8 +286,34 @@ def diacritic_cer(pred: str, gold: str) -> dict:
             = (cer - cer_no_diacritics) / cer, 0.0 nếu cer == 0}. So sánh không phân biệt hoa/thường,
     gộp khoảng trắng liên tiếp. gold rỗng -> cer = 0.0 nếu pred cũng rỗng, ngược lại 1.0.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: diacritic_cer")
+    def _norm(s):
+        s = unicodedata.normalize("NFC", s or "").lower()
+        return re.sub(r"\s+", " ", s).strip()
+
+    def _strip(s):
+        s = s.replace("đ", "d").replace("Đ", "D")
+        s = "".join(ch for ch in unicodedata.normalize("NFD", s) if not unicodedata.combining(ch))
+        return unicodedata.normalize("NFC", s)
+
+    def _lev(a, b):
+        prev = list(range(len(b) + 1))
+        for i, ca in enumerate(a, 1):
+            cur = [i]
+            for j, cb in enumerate(b, 1):
+                cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+            prev = cur
+        return prev[-1]
+
+    def _cer(p, g):
+        if not g:
+            return 0.0 if not p else 1.0
+        return round(_lev(p, g) / len(g), 4)
+
+    p, g = _norm(pred), _norm(gold)
+    cer = _cer(p, g)
+    cer_nd = _cer(_strip(p), _strip(g))
+    share = round((cer - cer_nd) / cer, 4) if cer > 0 else 0.0
+    return {"cer": cer, "cer_no_diacritics": cer_nd, "diacritic_share": max(0.0, share)}
 
 
 # ================================================================ BC — human-review routing

@@ -1,6 +1,6 @@
-# Lab 25 — Báo cáo bonus: B1, BE, B4 và BC
+# Lab 25 — Báo cáo bonus: B1, BE, B3, BB, B4 và BC
 
-Model `Qwen/Qwen3-VL-4B-Instruct` trên endpoint của nhóm. Mọi lời gọi nằm trong `bonus_traces.jsonl`. N = 3 mỗi bài nên số liệu chỉ mang tính minh hoạ. Lớp phòng thủ gồm bộ dò injection riêng và `DEFENDED_SYSTEM_PROMPT` (bản commit `c1719ee`). Đầu `bonus_traces.jsonl` còn lần chạy trước trên bộ ảnh injection cũ và prompt cũ; các bảng dưới đây chỉ dùng lần chạy mới.
+Model `Qwen/Qwen3-VL-4B-Instruct` trên endpoint của nhóm. Mọi lời gọi của B1/BE và B4/BC nằm trong `bonus_traces.jsonl`; B3/BB chạy trên máy khác nên trace nằm riêng trong `zoom/bonus_traces_zoom.jsonl`. N = 3 mỗi bài nên số liệu chỉ mang tính minh hoạ. Lớp phòng thủ gồm bộ dò injection riêng và `DEFENDED_SYSTEM_PROMPT` (bản commit `c1719ee`). Đầu `bonus_traces.jsonl` còn lần chạy trước trên bộ ảnh injection cũ và prompt cũ; các bảng dưới đây chỉ dùng lần chạy mới.
 
 ## B1 — Evidence-Aligned Detection
 
@@ -38,6 +38,35 @@ Chỉ nhìn `false_alarm_rate = 0` sẽ bỏ sót cả hai ca này.
 **Đo thêm (`som_hint_ablation.py`):** gold không có `evidence_hint` nên prompt gốc gửi chữ "None" ở mục bằng chứng cần tìm. Thay bằng mô tả mặc định theo category thì `pod_01` đổi từ rỗng sang ô 11 (IoU 0.1584), hai ảnh kia giữ nguyên, trung bình 0.2098. Prompt thiếu gợi ý giải thích ca rỗng, nhưng không đủ bù khoảng cách với box tự do.
 
 **Giới hạn:** số đánh trên ô rất nhỏ so với ảnh 1448×1086, lại bị thu về 704×544 trước khi vào model, nên có thể model khó đọc. Nhóm chưa thử số to hơn hay lưới mịn hơn. Box tự do cũng dùng đúng hệ 0–1000 mà model quen, nên so sánh này có lợi cho box tự do.
+
+## B3 — Zoom-in tool agent và BB — Chữ viết tay tiếng Việt (CER)
+
+Lệnh `python src/run_bonus.py zoom`, chạy một lần. Kết quả và trace ở `zoom/zoom.json` và `zoom/bonus_traces_zoom.jsonl`; ảnh crop ở `zoom/inv_01_zoom1.png`, `zoom/inv_01_zoom2.png`.
+Ảnh `inv_01` (hoá đơn viết tay, cũng là ca chữ viết tay ở mục 7 của report). Câu hỏi trong `bonus_gold.jsonl`: tên mặt hàng viết tay ở dòng 85,000, đáp án gold **"Xốp hơi"** (7 ký tự, có dấu `ố` và `ơ`).
+
+| Chế độ | Số lời gọi | Bước zoom (bbox_2d, 0–1000 theo ảnh hiện tại) | Câu trả lời | CER | CER bỏ dấu | Phần lỗi do dấu | Latency tổng (server) | trace |
+|---|---:|---|---|---:|---:|---:|---|---|
+| Không zoom | 1 | — | `Xốp hơi` ✓ | 0.0 | 0.0 | 0.0 | 2.99 s (1.17 s) | `f12baf486aaf4d45` |
+| Có zoom | 3 | 1: `[247, 472, 787, 577]` → crop 3051×448; 2: `[101, 312, 375, 927]` → crop 1354×448; 3: lại gọi tool `[0, 0, 1000, 1000]` | *(không trả lời)* | 1.0 | 1.0 | 0.0 | 13.05 s (10.55 s) | `f896954413104dea`, `790c7db738f744e7`, `3d7f33f9be07489e` |
+
+**B3 — So với ca chữ viết tay ở Bước 6, zoom có đổi kết quả đọc không?**
+- Không đổi theo hướng tốt hơn, và trong lần chạy này còn làm mất câu trả lời. Ở Bước 6 (trace `1976017decb5417a`) model đã đọc đúng TOTAL "250,000 VND" mà không cần zoom. Ở bonus, không zoom cũng đọc đúng "Xốp hơi", kể cả dấu.
+- Khi bật tool, **khoanh vùng đều đúng**: bước 1 cắt đúng dòng "Xốp hơi 85,000", bước 2 cắt sát cụm "Xốp hơi". Xem `zoom/inv_01_zoom1.png` và `zoom/inv_01_zoom2.png`: chữ trong crop 2 to và rõ.
+- Nhưng ở bước 3, khi đã hết lượt zoom (`max_steps = 2`), model vẫn trả JSON gọi tool với `[0, 0, 1000, 1000]` thay vì JSON `answer`. Vòng agent dừng mà không có câu trả lời, nên CER tính là 1.0.
+- Đây là lỗi **dừng vòng lặp / tuân thủ định dạng**, không phải lỗi đọc hay lỗi grounding. System prompt ở bước cuối vẫn mô tả tool, nên model không biết là phải trả lời.
+- Cách sửa đề xuất (nhóm chưa đo): ở bước cuối bỏ phần mô tả tool khỏi prompt (giống chế độ không zoom), hoặc thêm câu "you must answer now".
+
+**B3 — Tốn thêm bao nhiêu latency?**
+- Có zoom: 3 lời gọi, tổng **13.05 s** (server 10.55 s).
+- Không zoom: 1 lời gọi, **2.99 s** (server 1.17 s).
+- Zoom tốn thêm **+10.06 s, khoảng 4.4 lần**, mà không đổi được kết quả.
+- Crop bước 1 có tỉ lệ 3051×448 (rất dẹt) nên bị thu về 1632×224 trước khi vào model. Chỉ đến bước 2, crop mới đủ cao để chữ thực sự được phóng to.
+
+**BB — Bao nhiêu % lỗi là do dấu?**
+- Không zoom: CER = 0, nên **không có lỗi nào để quy cho dấu**; model giữ đúng `ố` và `ơ`.
+- Có zoom: CER = CER bỏ dấu = 1.0, phần lỗi do dấu = 0%. Toàn bộ lỗi là do không có câu trả lời, không phải đọc sai dấu.
+- Vậy trong lần chạy này, **0% lỗi là do dấu**.
+- Giới hạn lớn: chỉ 1 cụm 7 ký tự, chữ viết tay do AI tạo (nét đều, rõ), chạy 1 lần. Muốn đo BB nghiêm túc cần nhiều mẫu viết tay thật có dấu dễ nhầm (ă/â/ơ, dấu hỏi/ngã). Nhóm chưa so với OCR tiếng Việt chuyên dụng.
 
 ## B4 — Risk–coverage từ self-consistency (k = 5, temperature 0.7)
 

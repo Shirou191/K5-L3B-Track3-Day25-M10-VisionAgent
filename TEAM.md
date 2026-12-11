@@ -85,7 +85,10 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
   - `src/lab25/geometry.py`: `iou`, `box_errors`, `prediction_errors`, `wilson_ci` (commit `6caa14e`). Xong trước khi lưu gold box, vì `annotate_boxes.py` gọi `box_errors` để chặn box sai luật.
   - `src/lab25/pipeline.py`: `enforce_consistency` (commit `77e6969`).
   - `src/lab25/overlay.py`: `norm1000_to_pixels`, `draw_overlay` (commit `77e6969`).
-  - Sắp làm: chạy `run_lab.py main` + `overlays`; viết report mục 4 (IoU & Decision) và mục 7 (ca chữ viết tay).
+  - Chạy `run_lab.py main` + `overlays` trên endpoint thật → `submission/predictions_main.jsonl`, `submission/overlays/` (commit `b5184b8`). Kết quả 3/3 decision đúng, mIoU 0.949.
+  - Report mục 4 (Region IoU & Decision: bảng per-image, mIoU, Wilson CI, bảng 2×2) và mục 7 (ca chữ viết tay `inv_01`, trace `1976017decb5417a`) (commit `9b6f536`).
+  - Bonus B3/BB: `crop_norm1000`, `diacritic_cer` trong `src/lab25/bonus.py` và dòng `inv_01` trong `bonus/bonus_gold.jsonl` (commit `9b6f536`).
+  - Có dùng AI hỗ trợ viết code, chạy lệnh git/model và soạn report.
 - Điều đã hiểu được:
   - Box chỉ so sánh được khi cùng một hệ chuẩn (xyxy, 0–1000). Phải đo quy ước của model bằng probe rồi viết converter, không đoán theo tài liệu.
   - IoU@0.5 và Decision Accuracy là hai thứ khác nhau. Lỗi nguy hiểm nhất là quyết định đúng nhưng khoanh sai bằng chứng, vì nhìn như đúng. Vì vậy lab chấm thêm Strict Joint Pass.
