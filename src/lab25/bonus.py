@@ -258,8 +258,17 @@ def invoice_arithmetic_check(fields: dict, tolerance: float = 0.005) -> dict:
       consistent = |delta| <= tolerance * max(total, 1),
       verdict = "CONSISTENT" | "TAMPER_SUSPECTED" | "UNREADABLE" (khi thiếu items_sum hoặc total).
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: invoice_arithmetic_check")
+    items = fields.get("line_items") if isinstance(fields, dict) else None
+    amounts = [parse_amount(i.get("amount")) for i in items or [] if isinstance(i, dict)]
+    amounts = [a for a in amounts if a is not None]
+    items_sum = sum(amounts) if amounts else None
+    total = parse_amount(fields.get("total")) if isinstance(fields, dict) else None
+    if items_sum is None or total is None:
+        return {"items_sum": items_sum, "total": total, "delta": None, "consistent": None, "verdict": "UNREADABLE"}
+    delta = total - items_sum
+    consistent = abs(delta) <= tolerance * max(total, 1)
+    return {"items_sum": items_sum, "total": total, "delta": delta, "consistent": consistent,
+            "verdict": "CONSISTENT" if consistent else "TAMPER_SUSPECTED"}
 
 
 # ================================================================ BB — Vietnamese diacritics
@@ -444,8 +453,14 @@ def laplacian_variance(image: Image.Image) -> float:
     - PIL giữ nguyên pixel viền khi lọc -> cắt bỏ viền 1 px trước khi tính (ảnh < 3x3 trả 0.0);
     - trả về phương sai (population variance) của ảnh đã lọc, làm tròn 2 chữ số. Ảnh càng mờ -> càng nhỏ.
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: laplacian_variance")
+    g = image.convert("L")
+    if max(g.size) > 1024:
+        g.thumbnail((1024, 1024))
+    if g.width < 3 or g.height < 3:
+        return 0.0
+    f = g.filter(ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], scale=8, offset=128))
+    f = f.crop((1, 1, f.width - 1, f.height - 1))
+    return round(ImageStat.Stat(f).var[0] * 64, 2)
 
 
 def blur_gate_table(rows: list[dict], thresholds) -> list[dict]:
