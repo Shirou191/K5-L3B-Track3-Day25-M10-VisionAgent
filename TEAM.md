@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | 1 | Phan Đào Minh Quân | 2A202603971 | Infra & Sweep Lead (trưởng nhóm) | Fork repo, host Colab + ngrok, `sweep.py` (`find_sweet_spot`), `token_sweep.csv`, report mục 0 và 3, push và nộp bài |
 | 2 | Đạt (TODO: họ tên đầy đủ) | TODO | Data & Probe Lead | 7 ảnh probe/sweep/main, gán nhãn toàn bộ `gold.jsonl`, `probe.py`, `converter.py`, `convention_probe.json`, report mục 1 và 2 |
-| 3 | Hiệp (TODO: họ tên đầy đủ) | TODO | Core Pipeline Lead | `geometry.py`, `pipeline.py` (`enforce_consistency`), `overlay.py`, `predictions_main.jsonl`, `overlays/`, report mục 4 và 7 |
+| 3 | Đào Văn Hiệp | 2A202603813 | Core Pipeline Lead | `geometry.py`, `pipeline.py` (`enforce_consistency`), `overlay.py`, `predictions_main.jsonl`, `overlays/`, report mục 4 và 7 |
 | 4 | Quang (TODO: họ tên đầy đủ) | TODO | Stress Test & QA Lead | 6 ảnh abstention/injection, `DEFENDED_SYSTEM_PROMPT`, `predictions_stress.jsonl`, report mục 5, 6, 8, ghép report và rà soát trước khi nộp |
 
 Ghi chú: theo [CHECKPOINTS.md](CHECKPOINTS.md), Core Pipeline Lead (Hiệp) viết `geometry.py` (kể cả `wilson_ci`) ngay ở CP1, trong lúc Data & Probe Lead (Đạt) chụp và gán nhãn ảnh. `box_errors` phải xong trước khi lưu gold box.
@@ -77,3 +77,20 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 - Phần đã làm (file / commit):
 - Điều đã hiểu được:
 - Khó khăn và cách xử lý:
+
+## DaoVanHiep-2A202603813
+
+- Vai trò: Core Pipeline Lead.
+- Phần đã làm (file / commit):
+  - `src/lab25/geometry.py`: `iou`, `box_errors`, `prediction_errors`, `wilson_ci` (commit `6caa14e`). Xong trước khi lưu gold box, vì `annotate_boxes.py` gọi `box_errors` để chặn box sai luật.
+  - `src/lab25/pipeline.py`: `enforce_consistency` (commit `b00ff5f`).
+  - `src/lab25/overlay.py`: `norm1000_to_pixels`, `draw_overlay` (commit `b00ff5f`).
+  - Sắp làm: chạy `run_lab.py main` + `overlays`; viết report mục 4 (IoU & Decision) và mục 7 (ca chữ viết tay).
+- Điều đã hiểu được:
+  - Box chỉ so sánh được khi cùng một hệ chuẩn (xyxy, 0–1000). Phải đo quy ước của model bằng probe rồi viết converter, không đoán theo tài liệu.
+  - IoU@0.5 và Decision Accuracy là hai thứ khác nhau. Lỗi nguy hiểm nhất là quyết định đúng nhưng khoanh sai bằng chứng, vì nhìn như đúng. Vì vậy lab chấm thêm Strict Joint Pass.
+  - `enforce_consistency` là chốt chặn cuối: APPROVE/REJECT mà không có box hợp lệ thì ép thành ABSTAIN (MISSING_EVIDENCE) và ghi lý do vào `consistency_fix`, không để quyết định thiếu bằng chứng lọt qua.
+  - Với N=3, Wilson 95% CI rất rộng (vd 2/3 → khoảng 0.21–0.94), nên kết quả chỉ mang tính minh hoạ.
+- Khó khăn và cách xử lý:
+  - Console Windows (cp1252) báo `UnicodeEncodeError` khi script in tiếng Việt → đặt `PYTHONUTF8=1`.
+  - Khi gold và pred gần trùng nhau, nhãn GOLD/PRED trên overlay đè lên nhau → đặt GOLD phía trên box, PRED phía dưới box.
