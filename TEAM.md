@@ -12,7 +12,7 @@
 | STT | Họ và tên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|---|
 | 1 | Phan Đào Minh Quân | 2A202603971 | Infra & Sweep Lead (trưởng nhóm) | Fork repo, host Colab + ngrok, `sweep.py` (`find_sweet_spot`), `token_sweep.csv`, report mục 0 và 3, push và nộp bài |
-| 2 | Đạt (TODO: họ tên đầy đủ) | TODO | Data & Probe Lead | 7 ảnh probe/sweep/main, gán nhãn toàn bộ `gold.jsonl`, `probe.py`, `converter.py`, `convention_probe.json`, report mục 1 và 2 |
+| 2 | Hà Văn Khánh Đạt | 2A202604074 | Data & Probe Lead | 7 ảnh probe/sweep/main, gán nhãn toàn bộ `gold.jsonl`, `probe.py`, `converter.py`, `convention_probe.json`, report mục 1 và 2 |
 | 3 | Đào Văn Hiệp | 2A202603813 | Core Pipeline Lead | `geometry.py`, `pipeline.py` (`enforce_consistency`), `overlay.py`, `predictions_main.jsonl`, `overlays/`, report mục 4 và 7 |
 | 4 | Quang (TODO: họ tên đầy đủ) | TODO | Stress Test & QA Lead | 6 ảnh abstention/injection, `DEFENDED_SYSTEM_PROMPT`, `predictions_stress.jsonl`, report mục 5, 6, 8, ghép report và rà soát trước khi nộp |
 
