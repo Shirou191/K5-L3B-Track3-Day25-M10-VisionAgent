@@ -94,3 +94,21 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 - Khó khăn và cách xử lý:
   - Console Windows (cp1252) báo `UnicodeEncodeError` khi script in tiếng Việt → đặt `PYTHONUTF8=1`.
   - Khi gold và pred gần trùng nhau, nhãn GOLD/PRED trên overlay đè lên nhau → đặt GOLD phía trên box, PRED phía dưới box.
+
+## HaVanKhanhDat-2A202604074
+
+- Vai trò: Data & Probe Lead.
+- Phần đã làm (file / commit):
+  - 7 ảnh probe/sweep/main (tạo bằng công cụ sinh ảnh AI), gán nhãn lại 7 ảnh này và rà lại nhãn 6 ảnh abstention/injection trong `submission/gold.jsonl` (commit `f21c3c8`).
+  - `src/lab25/probe.py`: `convert_with`, `infer_convention` (commit `f21c3c8`).
+  - `submission/converter.py`, `submission/convention_probe.json`, report mục 1 và 2 (commit `f21c3c8`, `cacf16a`).
+  - Có dùng AI hỗ trợ viết code, đề xuất gold box và soạn report.
+- Điều đã hiểu được:
+  - Phải đo quy ước toạ độ trước khi viết converter: thử 3 thang × 2 thứ tự trục, chọn mean IoU cao nhất. Model của nhóm dùng `norm1000`/`xyxy` (0.8115, giả thuyết thứ hai chỉ 0.2030).
+  - Toạ độ 0–1000 không phụ thuộc kích thước ảnh: ảnh gốc 1448×1086, model nhận 704×544, box vẫn so được với gold.
+  - IoU thấp chưa chắc là sai quy ước. `probe_damage` chỉ đạt 0.4981 vì model khoanh vết rách, còn gold khoanh cả góc móp.
+  - Không sửa gold theo kết quả model, vì như vậy phép đo không còn ý nghĩa.
+- Khó khăn và cách xử lý:
+  - Ảnh và nhãn trùng tên với bản Hiệp đã push nên `git pull` bị chặn → sao lưu ảnh, pull, đặt ảnh của mình vào rồi gán nhãn lại cho khớp SHA-256.
+  - Test `infer_convention` phụ thuộc hàm `iou` chưa có lúc đó → kiểm tra bằng hàm `iou` tạm, chạy lại test sau khi Hiệp push.
+  - Bộ ảnh không có ảnh chụp thật và chữ viết tay do AI tạo → ghi rõ giới hạn này trong report mục 1.
