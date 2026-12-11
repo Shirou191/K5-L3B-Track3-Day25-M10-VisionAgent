@@ -112,3 +112,24 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
   - Ảnh và nhãn trùng tên với bản Hiệp đã push nên `git pull` bị chặn → sao lưu ảnh, pull, đặt ảnh của mình vào rồi gán nhãn lại cho khớp SHA-256.
   - Test `infer_convention` phụ thuộc hàm `iou` chưa có lúc đó → kiểm tra bằng hàm `iou` tạm, chạy lại test sau khi Hiệp push.
   - Bộ ảnh không có ảnh chụp thật và chữ viết tay do AI tạo → ghi rõ giới hạn này trong report mục 1.
+
+## PhanDaoMinhQuan-2A202603971
+
+- Vai trò: Infra & Sweep Lead (trưởng nhóm).
+- Phần đã làm (file / commit):
+  - Tạo repo nhóm, mời thành viên, phân công trong `TEAM.md` (commit `fc735e9`).
+  - Host `Qwen/Qwen3-VL-4B-Instruct` (4-bit NF4) trên Colab T4 bằng `src/Colab_Host_Qwen3_VL_4B_T4.ipynb`, mở endpoint qua ngrok (token lưu trong Colab Secrets), gửi URL + API key cho nhóm, kiểm tra bằng `run_lab.py ping`.
+  - `src/lab25/sweep.py`: `find_sweet_spot`, nhận cả giá trị `box_survived` dạng chuỗi khi đọc lại từ CSV (commit `0eb77d0`).
+  - Chạy sweep 7 mức `max_pixels` → `submission/token_sweep.csv`, sweet spot 50176 (commit `fb5feb6`).
+  - `submission/group_info.json`, report mục 0 (thành viên & phân công) và mục 3 (token-budget sweep) (commit `0eb77d0`, `3ac6e29`).
+  - Có dùng AI hỗ trợ viết code, chạy lệnh và soạn report.
+- Điều đã hiểu được:
+  - Số visual token tăng gần tuyến tính theo `max_pixels` (≈ `max_pixels / 1024`, vì Qwen3-VL gộp ô 32 × 32 px thành 1 token). Bộ nhớ chỉ tăng ~220 MB từ 12 lên 768 token, vì phần lớn VRAM là trọng số model; latency 3.5–4.7 s không tăng theo token vì thời gian chủ yếu nằm ở sinh văn bản và hàng đợi.
+  - Box vùng hư hại nhỏ vẫn đúng (IoU ≈ 0.95) từ 88 token trở lên, nhưng rơi xuống 0.64 ở 48 token và hỏng hẳn ở 20 token. Sweet spot theo định nghĩa (50176) sát ngưỡng, nên khuyến nghị vận hành nên chừa biên an toàn (100352).
+  - Sweet spot chỉ có ý nghĩa khi dải đo có cả mức box hỏng: nếu mọi mức đều sống thì kết quả chỉ là cận trên.
+  - `raw_traces.jsonl` là hash chain: mọi lời gọi model phải chạy tuần tự trên một máy (pull → chạy → push), không chạy song song rồi merge.
+- Khó khăn và cách xử lý:
+  - Lần sweep đầu với 4 mức mặc định thì mức nào box cũng sống, sweet spot trùng mức thấp nhất đã thử → chạy lại thêm 12544, 25088, 50176 để tìm ngưỡng thật (trace cũ giữ nguyên trong hash chain).
+  - Các thành viên push liên tục nên remote thường có commit mới hơn bản trên máy → dùng `git pull --rebase` trước khi push, và báo trong nhóm chat trước mỗi lần gọi model để không ghi trace chồng nhau.
+  - Console Windows (cp1252) lỗi khi in tiếng Việt → đặt `PYTHONIOENCODING=utf-8`.
+  - URL ngrok đổi mỗi lần chạy lại cell cuối → giữ tab Colab mở suốt buổi, không chạy lại cell sinh API key để cả nhóm không phải cập nhật key.
