@@ -83,8 +83,8 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 - Vai trò: Core Pipeline Lead.
 - Phần đã làm (file / commit):
   - `src/lab25/geometry.py`: `iou`, `box_errors`, `prediction_errors`, `wilson_ci` (commit `6caa14e`). Xong trước khi lưu gold box, vì `annotate_boxes.py` gọi `box_errors` để chặn box sai luật.
-  - `src/lab25/pipeline.py`: `enforce_consistency` (commit `b00ff5f`).
-  - `src/lab25/overlay.py`: `norm1000_to_pixels`, `draw_overlay` (commit `b00ff5f`).
+  - `src/lab25/pipeline.py`: `enforce_consistency` (commit `77e6969`).
+  - `src/lab25/overlay.py`: `norm1000_to_pixels`, `draw_overlay` (commit `77e6969`).
   - Sắp làm: chạy `run_lab.py main` + `overlays`; viết report mục 4 (IoU & Decision) và mục 7 (ca chữ viết tay).
 - Điều đã hiểu được:
   - Box chỉ so sánh được khi cùng một hệ chuẩn (xyxy, 0–1000). Phải đo quy ước của model bằng probe rồi viết converter, không đoán theo tài liệu.
