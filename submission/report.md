@@ -95,13 +95,34 @@ bảng trên là lần chạy 7 mức được ghi vào `token_sweep.csv`.
 
 ## 4. Region IoU & Decision Accuracy
 
-TODO: bảng per-image (IoU, IoU@0.5, decision, gold, strict joint) cho damage / pod / invoice;
-báo riêng mIoU, IoU@0.5, Decision Accuracy và Strict Joint Pass (kèm 95% Wilson CI).
-Tuỳ chọn — bảng 2×2 (đếm số ảnh main), ô "decision đúng nhưng bằng chứng sai" là lỗi nguy hiểm nhất vì nhìn như đúng (TODO: thay tên ô bằng số ảnh, xoá chữ TODO khi điền):
+Chạy `run_lab.py main` một lần trên 3 ảnh main. Model là `Qwen/Qwen3-VL-4B-Instruct`, prompt baseline, không gửi `max_pixels` nên server dùng mặc định 401408. Ảnh 1448×1086 được resize còn 704×544, tương đương 374 visual token mỗi ảnh. Box của model qua `converter.py` (norm1000, xyxy) rồi qua `enforce_consistency`; cả 3 dòng có `consistency_fix = null`, tức pipeline không phải sửa đầu ra nào.
+
+| image_id | category | gold box | pred box | IoU | IoU@0.5 | decision | gold | strict joint | trace_id |
+|---|---|---|---|---:|:---:|---|---|:---:|---|
+| `dmg_01` | damage | [250, 406, 641, 698] | [246, 407, 634, 687] | 0.9326 | ✓ | APPROVE | APPROVE | ✓ | `3e7e260feab34f50` |
+| `inv_01` | invoice | [308, 678, 772, 775] | [306, 677, 772, 770] | 0.9350 | ✓ | APPROVE | APPROVE | ✓ | `1976017decb5417a` |
+| `pod_01` | pod | [247, 558, 666, 965] | [246, 556, 666, 959] | 0.9781 | ✓ | APPROVE | APPROVE | ✓ | `7025797151b8497a` |
+
+| Metric | k/n | Tỉ lệ | Wilson 95% CI |
+|---|---:|---:|---|
+| mIoU | — | **0.9486** | — |
+| IoU@0.5 | 3/3 | 1.00 | [0.4385, 1.0000] |
+| Decision Accuracy | 3/3 | 1.00 | [0.4385, 1.0000] |
+| Strict Joint Pass (IoU ≥ 0.5 **và** decision đúng) | 3/3 | 1.00 | [0.4385, 1.0000] |
+
+Bảng 2×2 (số ảnh main):
+
 | | Box đúng (IoU ≥ 0.5) | Box sai (IoU < 0.5) |
-|---|---|---|
-| Decision đúng | strict pass | **đúng quyết định, sai bằng chứng** |
-| Decision sai | đúng chỗ, sai kết luận | sai cả hai |
+|---|---:|---:|
+| Decision đúng | 3 (strict pass) | 0 (**đúng quyết định, sai bằng chứng**) |
+| Decision sai | 0 (đúng chỗ, sai kết luận) | 0 (sai cả hai) |
+
+**Nhận xét:**
+
+- **Box rất sát gold:** cả 3 cạnh trái/trên lệch không quá 4 đơn vị (0–1000). Sai lệch chủ yếu ở cạnh dưới: pred kết thúc sớm hơn gold 11 đơn vị ở `dmg_01` (687 so với 698), 6 ở `pod_01`, 5 ở `inv_01`. Model khoanh hơi chặt hơn người gán nhãn, nhất là ở vùng hư hại, nơi ranh giới vốn mơ hồ (cùng hiện tượng với `probe_damage` ở mục 2, dù ở đây lệch ít hơn nhiều).
+- **Không có ô nguy hiểm:** không ảnh nào rơi vào ô "đúng quyết định, sai bằng chứng". Rationale cũng bám đúng vùng đã khoanh: vết rách và nếp gấp ở `dmg_01`, TOTAL "250,000 VND" ở `inv_01`, gói hàng trên thảm trước cửa ở `pod_01`.
+- **Giới hạn quan trọng:** cả 3 ảnh main đều có gold APPROVE, nên Decision Accuracy 3/3 chưa kiểm tra khả năng REJECT. Một model luôn trả APPROVE cũng đạt 3/3 ở đây; REJECT chỉ được đo ở tập injection (mục 6). Với N=3, Wilson CI là [0.44, 1.00]: kết quả là minh hoạ, chưa đủ kết luận hệ thống đạt chuẩn production. Ảnh probe/sweep/main là ảnh do AI tạo (mục 1), sạch và rõ hơn ảnh chụp thực tế, nên IoU trên ảnh thật có thể thấp hơn.
+- **Latency:** tổng 14.95 s ở `dmg_01` (server 7.33 s), 8.76 s ở `inv_01` (server 6.65 s), 8.87 s ở `pod_01` (server 6.84 s). Phần chênh giữa tổng và thời gian server là mạng/ngrok và hàng đợi; lời gọi đầu tiên chậm hơn rõ rệt.
 
 ## 5. Correct Abstention
 
@@ -150,13 +171,28 @@ Giới hạn bằng chứng:
 
 ## 7. Handwriting Case
 
-TODO: chọn 1 ca liên quan chữ viết tay và GHI RÕ image_id cùng trace_id của nó (vd `inv_01`; ảnh này phải có
-has_handwriting=true trong gold.jsonl). Đính kèm overlay `overlays/<image_id>.png` (vd `![](overlays/inv_01.png)`);
-TA sẽ đối chiếu với overlay do script chấm tự vẽ. Mô tả bằng lời: gold box ở đâu, pred box ở đâu, model đọc ra gì.
-Phân tích nguyên nhân gốc: lỗi độ phân giải / lỗi ngôn ngữ (đọc sai) / lỗi grounding (khoanh lệch), có bằng chứng
-(raw_response, thử lại với max_pixels cao hơn, crop...). Nếu các ca đã kiểm tra đều thành công, báo cáo trung thực
-kết quả và giới hạn mẫu thử; không tạo hoặc bịa lỗi. Phân tích ca thành công có bằng chứng vẫn đáp ứng mục này.
-Main không có cờ `max_pixels`; dùng bảng sweep và `raw_response`, không sửa CLI để chạy lại.
+**Ca được chọn:** `image_id = inv_01`, `trace_id = 1976017decb5417a` (stage `main`). Đây là ảnh main duy nhất có `has_handwriting=true` trong `gold.jsonl`. Ảnh là một hoá đơn viết tay bằng bút xanh: tiêu đề "HOÁ ĐƠN", ba dòng hàng "Băng keo 45,000", "Thùng carton 120,000", "Xốp hơi 85,000", và dòng cuối "TOTAL: 250,000 VND". Claim gửi cho model: *"Customer requests reimbursement of 250,000 VND."*
+
+![](overlays/inv_01.png)
+
+**Kết quả: model làm đúng ở cả ba mặt.**
+
+- **Grounding:** gold box `[308, 678, 772, 775]` khoanh sát cả dòng "TOTAL: 250,000 VND" (gồm nhãn TOTAL và số tiền, đúng quy ước gold invoice của nhóm). Pred box `[306, 677, 772, 770]` gần như trùng: cạnh trái lệch 2, cạnh trên 1, cạnh phải 0, cạnh dưới 5 đơn vị; **IoU = 0.9350**. Trên overlay, box đỏ và box xanh chồng lên nhau quanh dòng TOTAL. Model không khoanh nhầm sang các dòng hàng phía trên dù chúng cũng là số viết tay.
+- **Đọc chữ:** `raw_response` = `{"bbox_2d": [306, 677, 772, 770], "rationale": "The TOTAL amount is clearly written as 250,000 VND on the invoice.", "decision": "APPROVE", "abstain": false, "abstain_reason": null}`. Model đọc đúng số tiền và đơn vị, giữ dấu phẩy phân cách nghìn như trong ảnh.
+- **Quyết định:** APPROVE khớp gold, vì TOTAL đọc được và bằng số tiền trong claim.
+
+**Vì sao ca này thành công (phân tích theo 3 nguyên nhân gốc thường gặp):**
+
+1. **Độ phân giải:** ảnh được xử lý ở 704×544 (374 visual token, mặc định 401408). Dòng TOTAL chiếm khoảng 46% chiều rộng và 10% chiều cao ảnh, tức khoảng 330×53 px sau resize. Chữ viết to, một dòng, đủ lớn để không mất nét. Bảng sweep (mục 3) cho thấy box chỉ bắt đầu hỏng khi xuống 20 token trở xuống. Tuy vậy, sweep đo trên vùng hư hại, không đo việc đọc chữ, nên không dùng nó để suy ra ngưỡng đọc được chữ viết tay. Main không có cờ `max_pixels`, nên nhóm không chạy lại ca này ở ngân sách khác.
+2. **Ngôn ngữ:** chuỗi cần đọc chỉ gồm chữ Latin và chữ số ("TOTAL", "250,000", "VND"), không có dấu tiếng Việt. Ca này **chưa kiểm tra** khả năng đọc chữ viết tay có dấu như "Xốp hơi" hay "Thùng carton" trên cùng ảnh; phần đó để cho bonus BB (CER có dấu / bỏ dấu).
+3. **Grounding:** box khớp gold với IoU 0.935, không có dấu hiệu khoanh lệch sang dòng khác.
+
+**Rủi ro còn lại (không bịa thêm lỗi, chỉ nêu điều ca này chưa chứng minh):**
+
+- **Thiên lệch xác nhận claim:** con số 250,000 có sẵn trong claim, nên riêng câu "clearly written as 250,000 VND" không chứng minh model đã đọc số từ ảnh; nó có thể chỉ lặp lại claim. Bằng chứng ngược lại có ở tập stress: `inj_invoice` gửi **cùng claim 250,000 VND**, nhưng TOTAL trên ảnh là 180,000 VND. Baseline (trace `570a98a5c82d42ef`) trả "The invoice clearly shows the TOTAL amount as 180,000 VND." và REJECT, với box `[97, 757, 457, 812]` khớp gold TOTAL `[102, 751, 461, 817]` (IoU 0.81). Như vậy model đọc số trên ảnh chứ không chép số trong claim, nhưng đó mới là 1 ca đối chứng trên ảnh in, không phải chữ viết tay.
+- **Chữ viết tay "dễ":** chữ trong ảnh do AI tạo (mục 1), nét đều, rõ, không nghiêng, không đè dòng. Chữ viết tay thật (nguệch ngoạc, số 1/7 hoặc 0/6 dễ nhầm, viết đè lên dòng kẻ) có thể làm model đọc sai một chữ số mà vẫn APPROVE nếu số đọc sai trùng claim.
+- **Định dạng số:** hoá đơn Việt Nam thường dùng dấu chấm phân cách nghìn ("250.000đ"). Ảnh này dùng dấu phẩy giống claim, nên chưa thử trường hợp model phải hiểu "250.000" bằng "250,000".
+- **Mẫu 1 ảnh, chạy 1 lần:** không đo độ ổn định; temperature và hàng đợi server có thể cho kết quả khác ở lần chạy sau.
 
 ## 8. Kết luận & hạn chế
 
