@@ -99,9 +99,10 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 
 - Vai trò: Data & Probe Lead.
 - Phần đã làm (file / commit):
-  - 7 ảnh probe/sweep/main (tạo bằng công cụ sinh ảnh AI), gán nhãn lại 7 ảnh này và rà lại nhãn 6 ảnh abstention/injection trong `submission/gold.jsonl` (commit `f21c3c8`).
+  - 7 ảnh probe/sweep/main (tạo bằng công cụ sinh ảnh AI), gán nhãn 7 ảnh này trong `submission/gold.jsonl` (commit `f21c3c8`) và rà lại nhãn 6 ảnh abstention/injection của Dũng.
   - `src/lab25/probe.py`: `convert_with`, `infer_convention` (commit `f21c3c8`).
   - `submission/converter.py`, `submission/convention_probe.json`, report mục 1 và 2 (commit `f21c3c8`, `cacf16a`).
+  - Bonus B1 và BE: `evidence_aligned`, `som_ids_to_box` trong `src/lab25/bonus.py`, báo cáo và bằng chứng trong `bonus/`.
   - Có dùng AI hỗ trợ viết code, đề xuất gold box và soạn report.
 - Điều đã hiểu được:
   - Phải đo quy ước toạ độ trước khi viết converter: thử 3 thang × 2 thứ tự trục, chọn mean IoU cao nhất. Model của nhóm dùng `norm1000`/`xyxy` (0.8115, giả thuyết thứ hai chỉ 0.2030).
@@ -111,7 +112,7 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 - Khó khăn và cách xử lý:
   - Ảnh và nhãn trùng tên với bản Hiệp đã push nên `git pull` bị chặn → sao lưu ảnh, pull, đặt ảnh của mình vào rồi gán nhãn lại cho khớp SHA-256.
   - Test `infer_convention` phụ thuộc hàm `iou` chưa có lúc đó → kiểm tra bằng hàm `iou` tạm, chạy lại test sau khi Hiệp push.
-  - Bộ ảnh không có ảnh chụp thật và chữ viết tay do AI tạo → ghi rõ giới hạn này trong report mục 1.
+  - 7 ảnh của mình không phải ảnh chụp thật, chữ viết tay do AI tạo → ghi rõ giới hạn này trong report mục 1.
 
 ## PhanDaoMinhQuan-2A202603971
 
