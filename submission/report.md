@@ -12,10 +12,10 @@
 
 | Thành viên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|
-| TODO | TODO | Infra & Sweep Lead | TODO |
-| TODO | TODO | Data & Probe Lead | TODO |
-| TODO | TODO | Core Pipeline Lead | TODO |
-| TODO | TODO | Stress Test & QA Lead | TODO |
+| Phan Đào Minh Quân | 2A202603971 | Infra & Sweep Lead (trưởng nhóm) | Host Qwen3-VL-4B trên Colab T4 + ngrok, `find_sweet_spot` trong `sweep.py`, chạy sweep → `token_sweep.csv`, mục 0 và 3 của report, push bản nộp |
+| Đạt (TODO: họ tên đầy đủ) | TODO | Data & Probe Lead | 7 ảnh probe/sweep/main, gán nhãn 13 ảnh trong `gold.jsonl`, `probe.py`, `converter.py`, `convention_probe.json`, mục 1 và 2 |
+| Hiệp (TODO: họ tên đầy đủ) | TODO | Core Pipeline Lead | `geometry.py`, `enforce_consistency`, `overlay.py`, `predictions_main.jsonl`, `overlays/`, mục 4 và 7 |
+| Quang (TODO: họ tên đầy đủ) | TODO | Stress Test & QA Lead | 6 ảnh abstention/injection, `DEFENDED_SYSTEM_PROMPT`, `predictions_stress.jsonl`, mục 5, 6, 8, ghép report và QA trước khi nộp |
 
 ## 1. Dataset (BYOD)
 
