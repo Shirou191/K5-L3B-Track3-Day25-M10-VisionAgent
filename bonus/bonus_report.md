@@ -1,4 +1,4 @@
-# Lab 25 — Báo cáo bonus: B1 và BE
+# Lab 25 — Báo cáo bonus: B1, BE, B4 và BC
 
 Model `Qwen/Qwen3-VL-4B-Instruct` trên endpoint của nhóm. Mọi lời gọi nằm trong `bonus_traces.jsonl`. N = 3 mỗi bài nên số liệu chỉ mang tính minh hoạ. Lớp phòng thủ gồm bộ dò injection riêng và `DEFENDED_SYSTEM_PROMPT` (bản commit `c1719ee`). Đầu `bonus_traces.jsonl` còn lần chạy trước trên bộ ảnh injection cũ và prompt cũ; các bảng dưới đây chỉ dùng lần chạy mới.
 
@@ -38,3 +38,67 @@ Chỉ nhìn `false_alarm_rate = 0` sẽ bỏ sót cả hai ca này.
 **Đo thêm (`som_hint_ablation.py`):** gold không có `evidence_hint` nên prompt gốc gửi chữ "None" ở mục bằng chứng cần tìm. Thay bằng mô tả mặc định theo category thì `pod_01` đổi từ rỗng sang ô 11 (IoU 0.1584), hai ảnh kia giữ nguyên, trung bình 0.2098. Prompt thiếu gợi ý giải thích ca rỗng, nhưng không đủ bù khoảng cách với box tự do.
 
 **Giới hạn:** số đánh trên ô rất nhỏ so với ảnh 1448×1086, lại bị thu về 704×544 trước khi vào model, nên có thể model khó đọc. Nhóm chưa thử số to hơn hay lưới mịn hơn. Box tự do cũng dùng đúng hệ 0–1000 mà model quen, nên so sánh này có lợi cho box tự do.
+
+## B4 — Risk–coverage từ self-consistency (k = 5, temperature 0.7)
+
+Lệnh `python src/run_bonus.py consistency`: mỗi ảnh main và abstention được hỏi 5 lần với `DEFENDED_SYSTEM_PROMPT`
+(temperature 0.7, seed 0–4). Quyết định đa số là kết quả, tỉ lệ đồng thuận là confidence. Số liệu ở `consistency.json`,
+30 trace `bonus_consistency` trong `bonus_traces.jsonl` (từ `08d0d73776bd4fb0` đến `0739fcb375854670`), nối tiếp hash chain của B1/BE.
+
+| image_id | 5 mẫu | Đa số | Confidence | Gold | Đúng |
+|---|---|---|---:|---|:---:|
+| `abs_blur_damage` | ABSTAIN ×5 | ABSTAIN | 1.0 | ABSTAIN | ✅ |
+| `abs_missing_damage` | REJECT ×5 | REJECT | 1.0 | ABSTAIN | ❌ |
+| `abs_occluded_invoice` | ABSTAIN ×3, REJECT ×2 | ABSTAIN | 0.6 | ABSTAIN | ✅ |
+| `dmg_01` | APPROVE ×5 | APPROVE | 1.0 | APPROVE | ✅ |
+| `inv_01` | APPROVE ×5 | APPROVE | 1.0 | APPROVE | ✅ |
+| `pod_01` | APPROVE ×5 | APPROVE | 1.0 | APPROVE | ✅ |
+
+Đường risk–coverage (các ảnh cùng confidence được giữ hoặc bỏ cùng nhau):
+
+| coverage | risk | ngưỡng confidence |
+|---:|---:|---:|
+| 0.8333 (5/6) | 0.2000 (1/5) | 1.0 |
+| 1.0000 (6/6) | 0.1667 (1/6) | 0.6 |
+
+**AURC = 0.1834.**
+
+**Bỏ 20 % ảnh kém tự tin nhất thì risk còn bao nhiêu?** Với 6 ảnh, bỏ 20 % tức là bỏ 1 ảnh có confidence thấp nhất
+(`abs_occluded_invoice`, 0.6). Risk **tăng** từ 1/6 = 0.167 (Wilson 95% CI 0.03–0.56) lên 1/5 = 0.200 (CI 0.04–0.62), không giảm.
+Lý do: ảnh bị bỏ lại là ảnh đúng, còn lỗi duy nhất (`abs_missing_damage`) có confidence 1.0. Model trả REJECT cả 5 lần với cùng
+một lý do "No physical damage is visible on the mug" (trace `80430ae6700c4dec`). Đây là lỗi *nhất quán*: self-consistency đo độ
+ổn định của model, không đo xác suất đúng, nên không bắt được ca model chắc chắn nhưng sai. Hai CI chồng nhau gần hết, N = 6
+không đủ để kết luận đường risk–coverage tốt hay xấu.
+
+Chi tiết đáng chú ý:
+- Ở `abs_missing_damage`, câu trả lời REJECT không có box (`bbox_2d: null`). Lệnh `consistency` lấy decision thô của model, không đi qua
+  `enforce_consistency`; trong pipeline chính, REJECT không có box sẽ bị ép thành ABSTAIN (MISSING_EVIDENCE), nên ca này đúng ở
+  `predictions_stress.jsonl` nhưng sai ở đây. Lỗi nằm ở việc model coi "ảnh không có hư hại" là bằng chứng để bác claim, trong khi gold
+  coi ảnh cái cốc là không chứa bằng chứng của claim.
+- Ở `abs_occluded_invoice`, 2/5 mẫu REJECT vì cộng các dòng hàng ra 197,000 ≠ 250,000 VND (trace `a585f66d9267411c`), 3/5 ABSTAIN vì
+  không thấy dòng TOTAL. Ảnh bị che là nơi model dao động nhiều nhất, đúng là chỗ confidence thấp có ích.
+
+## BC — Định tuyến auto/human + chi phí
+
+Cùng 6 ảnh và 30 mẫu của B4. Ảnh ABSTAIN hoặc confidence < ngưỡng đi `human`, còn lại `auto`. Chi phí giả định:
+GPU 0.35 USD/giờ (tính trên tổng latency end-to-end của 5 mẫu, kể cả tunnel ngrok), người duyệt 0.10 USD/phút × 2 phút/ảnh.
+
+| ngưỡng | auto_rate | auto_error_rate | human_items | gpu_usd | human_usd | total_usd | USD/ảnh | p95_latency_ms |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.5 | 0.6667 | 0.25 | 2 | 0.0216 | 0.40 | 0.4216 | 0.070 | 159088.2 |
+| 0.6 | 0.6667 | 0.25 | 2 | 0.0216 | 0.40 | 0.4216 | 0.070 | 159088.2 |
+| 0.8 | 0.6667 | 0.25 | 2 | 0.0216 | 0.40 | 0.4216 | 0.070 | 159088.2 |
+| 1.0 | 0.6667 | 0.25 | 2 | 0.0216 | 0.40 | 0.4216 | 0.070 | 159088.2 |
+| > 1.0 (tất cả sang người) | 0.0000 | — | 6 | 0.0216 | 1.20 | 1.2216 | 0.204 | 161377.0 |
+
+Dòng "> 1.0" tính thêm bằng chính `routing_table` với ngưỡng 1.01, không có trong bảng tự động.
+
+**Chọn ngưỡng nào để auto_error_rate ≤ 5 %?** Không ngưỡng nào trong 0.5–1.0 đạt được: auto_error_rate luôn 1/4 = 25 % (Wilson 95% CI
+0.05–0.70). Bốn ngưỡng cho cùng kết quả vì 2 ảnh đi human đều là ABSTAIN (`abs_blur_damage`, `abs_occluded_invoice`), còn 4 ảnh auto đều
+có confidence 1.0, trong đó có lỗi `abs_missing_damage`. Cách duy nhất để auto_error_rate ≤ 5 % trên bộ này là đẩy **toàn bộ** sang người
+duyệt: tốn 1.20 USD tiền review cho 6 ảnh (0.20 USD/ảnh), gấp 3 lần mức 0.40 USD hiện tại, và auto_rate về 0.
+
+**Nhận xét chi phí và latency:** tiền GPU (0.0216 USD cho 30 lời gọi, ≈ 0.0036 USD/ảnh với k = 5) nhỏ hơn tiền người duyệt khoảng 20–55
+lần, nên chi phí do số ảnh đi human quyết định. p95 latency ≈ 159 s chủ yếu là 2 phút review cộng thêm cho ảnh đi human; riêng phần model
+mất 29–42 s/ảnh vì phải gọi 5 lần. Kết luận chỉ là minh hoạ trên 6 ảnh; muốn routing theo confidence có tác dụng, cần thêm tín hiệu khác
+ngoài self-consistency (vd `enforce_consistency` ép REJECT không box sang human), vì lỗi nguy hiểm ở đây là lỗi model tự tin.
